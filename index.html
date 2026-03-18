@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusCo • CEO Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .route-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .route-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        }
+        .modal {
+            animation: modalPop 0.3s ease-out forwards;
+        }
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .status-dot {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        #login-screen {
+            background: linear-gradient(to bottom right, #0f172a, #020617);
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 flex items-center justify-center z-50">
+        <div class="w-full max-w-md p-10 bg-zinc-900/80 backdrop-blur-xl rounded-3xl border border-zinc-700/50 shadow-2xl">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl text-4xl mb-4">🚌</div>
+                <h1 class="text-3xl font-bold tracking-tight">BusCo CEO Portal</h1>
+                <p class="text-zinc-400 mt-2">Sign in to manage routes & fleet</p>
+            </div>
+
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-zinc-300 mb-2">Username</label>
+                    <input id="username" type="text" autocomplete="off"
+                           class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-5 py-4 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                           placeholder="ceo" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-zinc-300 mb-2">Password</label>
+                    <input id="password" type="password"
+                           class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-5 py-4 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                           placeholder="••••••••" required>
+                </div>
+
+                <button type="submit"
+                        class="w-full bg-blue-600 hover:bg-blue-500 transition-colors py-4 rounded-xl font-semibold text-lg mt-2">
+                    Sign In
+                </button>
+
+                <p class="text-center text-sm text-zinc-500 mt-4">
+                    Demo credentials: <strong>ceo</strong> / <strong>busco2026</strong>
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN APP (hidden until logged in) -->
+    <div id="app" class="hidden flex min-h-screen">
+
+        <!-- SIDEBAR -->
+        <div class="w-72 bg-zinc-900 border-r border-zinc-800 flex flex-col">
+            <div class="p-6 border-b border-zinc-800">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-2xl">🚌</div>
+                        <div>
+                            <h1 class="text-3xl font-bold tracking-tighter">BusCo</h1>
+                            <p class="text-xs text-zinc-500 -mt-1">CEO Dashboard</p>
+                        </div>
+                    </div>
+                    <button onclick="logout()" class="text-red-400 hover:text-red-300 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        Logout
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-3 py-6 flex-1">
+                <nav class="space-y-1">
+                    <a onclick="switchTab(0)" id="tab-0"
+                       class="tab-link flex items-center gap-3 px-4 py-3 rounded-2xl bg-zinc-800 text-white font-medium cursor-pointer">
+                        <i class="fa-solid fa-chart-line w-5"></i>
+                        <span>Dashboard</span>
+                    </a>
+                    <a onclick="switchTab(1)" id="tab-1"
+                       class="tab-link flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-zinc-800 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-route w-5"></i>
+                        <span>All Routes</span>
+                    </a>
+                    <a onclick="switchTab(2)" id="tab-2"
+                       class="tab-link flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-zinc-800 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-bus w-5"></i>
+                        <span>Buses</span>
+                    </a>
+                    <a onclick="switchTab(3)" id="tab-3"
+                       class="tab-link flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-zinc-800 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-cog w-5"></i>
+                        <span>Configure</span>
+                    </a>
+                </nav>
+            </div>
+
+            <div class="p-4 border-t border-zinc-800">
+                <div class="flex items-center gap-3 bg-zinc-800 rounded-3xl p-3">
+                    <div class="w-9 h-9 bg-emerald-500 rounded-2xl flex items-center justify-center text-sm font-bold">CEO</div>
+                    <div>
+                        <p class="font-semibold">Chief Executive</p>
+                        <p class="text-xs text-zinc-500">busco-ceo</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex-1">
+            <header class="bg-zinc-900 border-b border-zinc-800 px-8 py-4 flex items-center justify-between">
+                <h2 id="page-title" class="text-2xl font-semibold">Dashboard Overview</h2>
+                <div class="flex items-center gap-6">
+                    <div class="flex items-center gap-2 bg-zinc-800 rounded-3xl px-4 py-2 text-sm">
+                        <div class="w-3 h-3 bg-emerald-500 rounded-full status-dot"></div>
+                        <span class="font-medium">Live Network</span>
+                    </div>
+                    <i class="fa-solid fa-bell text-xl cursor-pointer hover:text-blue-400 transition-colors"></i>
+                </div>
+            </header>
+
+            <!-- DASHBOARD TAB -->
+            <div id="content-0" class="tab-content p-8">
+                <div class="grid grid-cols-4 gap-6">
+                    <div class="bg-zinc-900 rounded-3xl p-6">
+                        <p class="text-zinc-400 text-sm">Total Routes</p>
+                        <p id="stat-routes" class="text-5xl font-bold mt-2">0</p>
+                    </div>
+                    <div class="bg-zinc-900 rounded-3xl p-6">
+                        <p class="text-zinc-400 text-sm">Active Buses</p>
+                        <p id="stat-buses" class="text-5xl font-bold mt-2">0</p>
+                    </div>
+                    <div class="bg-zinc-900 rounded-3xl p-6">
+                        <p class="text-zinc-400 text-sm">Today's Trips</p>
+                        <p class="text-5xl font-bold mt-2">0</p>
+                    </div>
+                    <div class="bg-zinc-900 rounded-3xl p-6">
+                        <p class="text-zinc-400 text-sm">On-Time %</p>
+                        <p class="text-5xl font-bold mt-2">—</p>
+                    </div>
+                </div>
+
+                <div class="mt-10">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold">Live Routes Now</h3>
+                        <button onclick="switchTab(1)" 
+                                class="text-blue-400 hover:text-blue-300 text-sm flex items-center gap-2">
+                            View All <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                    <div id="quick-routes" class="grid grid-cols-3 gap-6"></div>
+                </div>
+            </div>
+
+            <!-- ALL ROUTES TAB -->
+            <div id="content-1" class="tab-content hidden p-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-semibold">All Bus Routes</h3>
+                    <div class="flex items-center gap-4">
+                        <input id="search-input" onkeyup="filterRoutes()"
+                               type="text" placeholder="Search routes..." 
+                               class="bg-zinc-900 border border-zinc-700 rounded-3xl px-5 py-3 w-80 focus:outline-none focus:border-blue-500">
+                        <button onclick="showAddModal()"
+                                class="bg-blue-600 hover:bg-blue-500 px-6 py-3 rounded-3xl font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> New Route
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-zinc-900 rounded-3xl overflow-hidden">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b border-zinc-800 text-left text-zinc-400 text-sm">
+                                <th class="px-8 py-5 font-normal">Route ID</th>
+                                <th class="px-8 py-5 font-normal">Route Name</th>
+                                <th class="px-8 py-5 font-normal">Origin → Destination</th>
+                                <th class="px-8 py-5 font-normal">Distance</th>
+                                <th class="px-8 py-5 font-normal">Duration</th>
+                                <th class="px-8 py-5 font-normal">Buses</th>
+                                <th class="px-8 py-5 font-normal">Status</th>
+                                <th class="px-8 py-5 font-normal text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="routes-table" class="text-sm divide-y divide-zinc-800"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BUSES TAB (placeholder) -->
+            <div id="content-2" class="tab-content hidden p-8">
+                <h3 class="text-2xl font-semibold mb-6">Fleet Management</h3>
+                <div class="bg-zinc-900 rounded-3xl p-12 text-center text-zinc-400">
+                    Fleet overview coming soon...
+                </div>
+            </div>
+
+            <!-- CONFIGURE TAB (placeholder) -->
+            <div id="content-3" class="tab-content hidden p-8">
+                <h3 class="text-2xl font-semibold mb-6">System Configuration</h3>
+                <div class="bg-zinc-900 rounded-3xl p-8">
+                    <p class="text-zinc-400">Additional settings & export options will appear here in future versions.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD/EDIT MODAL -->
+    <div id="modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+        <div class="modal bg-zinc-900 w-full max-w-lg rounded-3xl overflow-hidden">
+            <div class="px-8 py-6 border-b border-zinc-800 flex items-center justify-between">
+                <h3 id="modal-title" class="text-xl font-semibold">Add New Route</h3>
+                <button onclick="closeModal()" class="text-zinc-400 hover:text-white text-2xl">×</button>
+            </div>
+            
+            <div class="p-8 space-y-6">
+                <div>
+                    <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Route Name</label>
+                    <input id="form-name" type="text" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Origin</label>
+                        <input id="form-origin" type="text" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Destination</label>
+                        <input id="form-destination" type="text" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Distance (km)</label>
+                        <input id="form-distance" type="text" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Duration</label>
+                        <input id="form-duration" type="text" placeholder="e.g. 45 min" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Buses Assigned</label>
+                        <input id="form-buses" type="text" placeholder="BUS-001, BUS-005" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase tracking-widest text-zinc-400 mb-2">Status</label>
+                    <select id="form-status" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 focus:outline-none focus:border-blue-500">
+                        <option value="Active">Active</option>
+                        <option value="Maintenance">Maintenance</option>
+                        <option value="Suspended">Suspended</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="p-8 border-t border-zinc-800 flex gap-4">
+                <button onclick="closeModal()" class="flex-1 py-4 border border-zinc-700 rounded-2xl font-medium hover:bg-zinc-800">
+                    Cancel
+                </button>
+                <button onclick="saveRoute()" id="save-btn" class="flex-1 py-4 bg-blue-600 hover:bg-blue-500 rounded-2xl font-medium">
+                    Save Route
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ── AUTH ─────────────────────────────────────────────────────────────
+        const VALID_USERNAME = "ceo";
+        const VALID_PASSWORD = "busco2026";
+
+        function isLoggedIn() {
+            return localStorage.getItem("busco_logged_in") === "true";
+        }
+
+        function login() {
+            localStorage.setItem("busco_logged_in", "true");
+            document.getElementById("login-screen").classList.add("hidden");
+            document.getElementById("app").classList.remove("hidden");
+            initializeApp();
+        }
+
+        function logout() {
+            if (confirm("Log out of CEO dashboard?")) {
+                localStorage.removeItem("busco_logged_in");
+                document.getElementById("app").classList.add("hidden");
+                document.getElementById("login-screen").classList.remove("hidden");
+                document.getElementById("username").value = "";
+                document.getElementById("password").value = "";
+            }
+        }
+
+        document.getElementById("login-form").addEventListener("submit", e => {
+            e.preventDefault();
+            const user = document.getElementById("username").value.trim().toLowerCase();
+            const pass = document.getElementById("password").value;
+
+            if (user === VALID_USERNAME && pass === VALID_PASSWORD) {
+                login();
+            } else {
+                alert("Invalid username or password.\n\nDemo credentials:\nUsername: ceo\nPassword: busco2026");
+            }
+        });
+
+        // Auto-login if already authenticated
+        if (isLoggedIn()) {
+            document.getElementById("login-screen").classList.add("hidden");
+            document.getElementById("app").classList.remove("hidden");
+            initializeApp();
+        }
+
+        // ── ROUTES DATA & LOGIC ─────────────────────────────────────────────
+        let routes = [];
+        let editingRouteId = null;
+
+        function loadData() {
+            const saved = localStorage.getItem('busco_routes');
+            if (saved) routes = JSON.parse(saved);
+        }
+
+        function saveData() {
+            localStorage.setItem('busco_routes', JSON.stringify(routes));
+        }
+
+        function renderRoutes(filtered = routes) {
+            const tbody = document.getElementById('routes-table');
+            tbody.innerHTML = '';
+
+            filtered.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-zinc-800/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-8 py-6 font-mono text-blue-400">#${r.id}</td>
+                    <td class="px-8 py-6 font-medium">${r.name}</td>
+                    <td class="px-8 py-6">${r.origin} <span class="text-zinc-500">→</span> ${r.destination}</td>
+                    <td class="px-8 py-6">${r.distance}</td>
+                    <td class="px-8 py-6">${r.duration}</td>
+                    <td class="px-8 py-6">${r.buses}</td>
+                    <td class="px-8 py-6">
+                        <span class="px-4 py-1 text-xs font-medium rounded-3xl ${r.status === 'Active' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">
+                            ${r.status}
+                        </span>
+                    </td>
+                    <td class="px-8 py-6 text-right">
+                        <button onclick="editRoute(${r.id})" class="mr-3 text-blue-400 hover:text-blue-300">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="deleteRoute(${r.id})" class="text-red-400 hover:text-red-300">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderQuickRoutes() {
+            const container = document.getElementById('quick-routes');
+            container.innerHTML = '';
+            const active = routes.filter(r => r.status === 'Active').slice(0, 3);
+
+            active.forEach(r => {
+                const div = document.createElement('div');
+                div.className = 'route-card bg-zinc-900 rounded-3xl p-6';
+                div.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-mono text-xs text-blue-400">#${r.id}</div>
+                            <div class="font-semibold mt-1">${r.name}</div>
+                            <div class="text-xs text-zinc-500 mt-1">${r.origin} → ${r.destination}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-xs rounded-3xl inline-block">LIVE</div>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex justify-between text-xs">
+                        <div>
+                            <div class="text-zinc-400">Buses</div>
+                            <div class="font-medium">${r.buses}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-zinc-400">${r.distance}</div>
+                            <div class="font-medium">${r.duration}</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateStats() {
+            document.getElementById('stat-routes').textContent = routes.length;
+            const busCount = routes.reduce((sum, r) => sum + (r.buses.split(',').filter(b => b.trim()).length), 0);
+            document.getElementById('stat-buses').textContent = busCount;
+        }
+
+        function showAddModal() {
+            editingRouteId = null;
+            document.getElementById('modal-title').textContent = 'Add New Route';
+            document.getElementById('save-btn').textContent = 'Create Route';
+            document.getElementById('form-name').value = '';
+            document.getElementById('form-origin').value = '';
+            document.getElementById('form-destination').value = '';
+            document.getElementById('form-distance').value = '';
+            document.getElementById('form-duration').value = '';
+            document.getElementById('form-buses').value = '';
+            document.getElementById('form-status').value = 'Active';
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').classList.add('flex');
+        }
+
+        function editRoute(id) {
+            const route = routes.find(r => r.id === id);
+            if (!route) return;
+            editingRouteId = id;
+            document.getElementById('modal-title').textContent = `Edit Route #${id}`;
+            document.getElementById('save-btn').textContent = 'Save Changes';
+            document.getElementById('form-name').value = route.name;
+            document.getElementById('form-origin').value = route.origin;
+            document.getElementById('form-destination').value = route.destination;
+            document.getElementById('form-distance').value = route.distance;
+            document.getElementById('form-duration').value = route.duration;
+            document.getElementById('form-buses').value = route.buses;
+            document.getElementById('form-status').value = route.status;
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('flex');
+            document.getElementById('modal').classList.add('hidden');
+        }
+
+        function saveRoute() {
+            const name = document.getElementById('form-name').value.trim();
+            if (!name) return alert("Route name is required");
+
+            if (editingRouteId !== null) {
+                const route = routes.find(r => r.id === editingRouteId);
+                if (route) {
+                    route.name       = name;
+                    route.origin     = document.getElementById('form-origin').value;
+                    route.destination = document.getElementById('form-destination').value;
+                    route.distance   = document.getElementById('form-distance').value   || "—";
+                    route.duration   = document.getElementById('form-duration').value   || "—";
+                    route.buses      = document.getElementById('form-buses').value      || "—";
+                    route.status     = document.getElementById('form-status').value;
+                }
+            } else {
+                const newId = routes.length ? Math.max(...routes.map(r => r.id)) + 1 : 1001;
+                routes.push({
+                    id: newId,
+                    name: name,
+                    origin: document.getElementById('form-origin').value,
+                    destination: document.getElementById('form-destination').value,
+                    distance: document.getElementById('form-distance').value   || "—",
+                    duration: document.getElementById('form-duration').value   || "—",
+                    buses: document.getElementById('form-buses').value      || "—",
+                    status: document.getElementById('form-status').value
+                });
+            }
+
+            saveData();
+            renderRoutes();
+            renderQuickRoutes();
+            updateStats();
+            closeModal();
+        }
+
+        function deleteRoute(id) {
+            if (!confirm(`Delete route #${id}?`)) return;
+            routes = routes.filter(r => r.id !== id);
+            saveData();
+            renderRoutes();
+            renderQuickRoutes();
+            updateStats();
+        }
+
+        function filterRoutes() {
+            const term = document.getElementById('search-input').value.toLowerCase().trim();
+            const filtered = term ? routes.filter(r =>
+                r.name.toLowerCase().includes(term) ||
+                r.origin.toLowerCase().includes(term) ||
+                r.destination.toLowerCase().includes(term)
+            ) : routes;
+            renderRoutes(filtered);
+        }
+
+        function switchTab(idx) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`content-${idx}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-link').forEach((el, i) => {
+                el.classList.toggle('bg-zinc-800', i === idx);
+                el.classList.toggle('text-white', i === idx);
+            });
+
+            const titles = ["Dashboard Overview", "All Routes", "Fleet Management", "System Configuration"];
+            document.getElementById('page-title').textContent = titles[idx];
+        }
+
+        function initializeApp() {
+            loadData();
+            renderRoutes();
+            renderQuickRoutes();
+            updateStats();
+            switchTab(0);
+
+            document.addEventListener('keydown', e => {
+                if (e.key === "Escape") {
+                    const m = document.getElementById('modal');
+                    if (!m.classList.contains('hidden')) closeModal();
+                }
+            });
+        }
+    </script>
+</body>
+</html>
